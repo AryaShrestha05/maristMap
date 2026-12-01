@@ -25,15 +25,22 @@ const majorLabel = (id: string): string => {
 }
 
 export default function App() {
-  // a plan from a share link: opens straight away when nothing is saved here, otherwise it asks first
+  // a plan from a share link: opens straight away when nothing is saved here, otherwise it asks first.
+  // `?start` in the address (links from elsewhere, like a portfolio) opens on the start screen
+  // instead of where you left off; your courses stay saved and your major stays picked in the form.
   const [boot] = useState(() => {
-    const saved = loadState(MAJOR_IDS)
+    const stored = loadState(MAJOR_IDS)
+    const fromStart = new URLSearchParams(window.location.search).has('start')
+    const saved = fromStart ? { ...stored, majorId: null } : stored
+    const lastMajor = stored.majorId ?? ''
     const shared = decodeShare(window.location.hash, MAJOR_IDS)
-    if (!shared) return { saved, incoming: null }
-    return saved.majorId === null ? { saved: { ...saved, ...shared }, incoming: null } : { saved, incoming: shared }
+    if (!shared) return { saved, incoming: null, lastMajor }
+    return saved.majorId === null
+      ? { saved: { ...saved, ...shared }, incoming: null, lastMajor }
+      : { saved, incoming: shared, lastMajor }
   })
   const [s, setS] = useState<SavedState>(boot.saved)
-  const [picked, setPicked] = useState<string>(s.majorId ?? '')
+  const [picked, setPicked] = useState<string>(s.majorId ?? boot.lastMajor)
   const [selected, setSelected] = useState<string | null>(null)
   const [focus, setFocus] = useState<string | null>(null)
   const [expandedCore, setExpandedCore] = useState<string | null>(null)
@@ -45,9 +52,9 @@ export default function App() {
     document.documentElement.dataset.theme = s.theme
   }, [s.theme])
   useEffect(() => saveState(s), [s])
-  // the shared plan has been read: take it out of the address bar
+  // the shared plan and `?start` have been read: take them out of the address bar
   useEffect(() => {
-    if (window.location.hash) history.replaceState(null, '', window.location.pathname + window.location.search)
+    if (window.location.hash || window.location.search) history.replaceState(null, '', window.location.pathname)
   }, [])
 
   const update = useCallback((patch: Partial<SavedState>) => setS((prev) => ({ ...prev, ...patch })), [])
